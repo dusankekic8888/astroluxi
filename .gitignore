@@ -1,0 +1,41 @@
+# ===== Secrets / local config =====
+.env
+
+# ===== WordPress core (managed by Docker image, never commit) =====
+/wp-admin/
+/wp-includes/
+/wp-*.php
+/index.php
+/xmlrpc.php
+/license.txt
+/readme.html
+
+# ===== wp-content: only track OUR theme + seeders + source media =====
+# Third-party plugins are (re)installed via WP-CLI on deploy.
+wp-content/plugins/
+wp-content/upgrade/
+wp-content/uploads/
+wp-content/cache/
+wp-content/languages/
+wp-content/db.php
+wp-content/advanced-cache.php
+wp-content/index.php
+
+# Default WordPress themes
+wp-content/themes/twentytwenty*
+wp-content/themes/index.php
+
+# Premium theme placeholder (licensed, not committed)
+wp-content/themes/woodmart/
+theme/*.zip
+
+# Our custom theme build junk
+wp-content/themes/astroluxi-hardware/.cache/
+
+# ===== OS / IDE =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+wp-content/themes/hardware-store/

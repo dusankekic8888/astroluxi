@@ -1,0 +1,93 @@
+services:
+  # --------------------------------------------------------
+  #  Cơ sở dữ liệu MySQL
+  # --------------------------------------------------------
+  db:
+    image: mysql:8.0
+    container_name: astroluxi_db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    # Không expose 3306 ra host để tránh đụng port với project MySQL khác.
+    # WordPress/WP-CLI kết nối DB qua mạng nội bộ Docker (host "db").
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --------------------------------------------------------
+  #  WordPress (Apache + PHP 8.3)
+  # --------------------------------------------------------
+  wordpress:
+    image: wordpress:6.7-php8.3-apache
+    container_name: astroluxi_wp
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WP_PORT}:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_TABLE_PREFIX: ${WP_TABLE_PREFIX}
+      WORDPRESS_DEBUG: ${WP_DEBUG}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_MEMORY_LIMIT', '512M');
+        define('WP_MAX_MEMORY_LIMIT', '512M');
+    volumes:
+      - wp_core:/var/www/html
+      - ./wp-content:/var/www/html/wp-content
+      - ./config/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
+
+  # --------------------------------------------------------
+  #  phpMyAdmin (quản lý DB qua trình duyệt)
+  # --------------------------------------------------------
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: astroluxi_pma
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "${PHPMYADMIN_PORT}:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 256M
+
+  # --------------------------------------------------------
+  #  WP-CLI — chạy theo lệnh (không thường trực)
+  #  Dùng: docker compose run --rm wpcli <lệnh wp...>
+  # --------------------------------------------------------
+  wpcli:
+    image: wordpress:cli-php8.3
+    container_name: astroluxi_wpcli
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_TABLE_PREFIX: ${WP_TABLE_PREFIX}
+    volumes:
+      - wp_core:/var/www/html
+      - ./wp-content:/var/www/html/wp-content
+    entrypoint: ["wp"]
+    command: ["--info"]
+
+volumes:
+  db_data:
+  wp_core:
